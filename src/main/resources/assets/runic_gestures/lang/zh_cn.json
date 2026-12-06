@@ -16,5 +16,11 @@
   "gui.runic_gestures.status.empty_draft": "草稿为空：点击保存即可删除",
   "gui.runic_gestures.status.saved": "手势已保存",
   "gui.runic_gestures.status.deleted": "手势已删除",
-  "message.runic_gestures.m0_key": "手势施法键已按下。识别与粒子轨迹将在 M3 实现。"
+  "message.runic_gestures.no_spellbook": "未装备法术书",
+  "message.runic_gestures.no_gestures": "法术书上没有匹配当前法术的手势",
+  "message.runic_gestures.casting": "施法中无法绘制手势",
+  "message.runic_gestures.too_short": "手势太短",
+  "message.runic_gestures.pitch_limit": "手势已作废：视角过于向上或向下",
+  "message.runic_gestures.no_match": "没有匹配的手势",
+  "message.runic_gestures.ambiguous": "手势匹配到多个法术"
 }

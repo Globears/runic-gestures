@@ -1,17 +1,41 @@
 package com.example.runicgestures.network;
 
 import com.example.runicgestures.RunicGestures;
+import com.example.runicgestures.gesture.GestureTemplate;
+import com.example.runicgestures.registry.ModDataComponents;
+import io.redspace.ironsspellbooks.api.magic.MagicData;
+import io.redspace.ironsspellbooks.api.spells.CastSource;
+import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
+import io.redspace.ironsspellbooks.api.spells.SpellData;
+import io.redspace.ironsspellbooks.api.util.Utils;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
- * M0 placeholder. The server-side cast will be implemented in M3.
+ * Client -> server: the player finished a gesture stroke and matched it to a spellbook slot.
+ *
+ * <p>The server re-resolves everything from the player's equipped spellbook: it does not trust a
+ * spell id or level from the client. Only the slot index and the final view direction are used.
+ * Validation mirrors the design doc (section 6):
+ * <ol>
+ *     <li>equipped Curios spellbook with a spell container,</li>
+ *     <li>slot holds a spell and a gesture template whose recorded spell id still matches,</li>
+ *     <li>player is not already casting (a gesture must never cancel an ongoing cast).</li>
+ * </ol>
+ * Casting then reuses {@link io.redspace.ironsspellbooks.api.spells.AbstractSpell#attemptInitiateCast}
+ * exactly like a normal spellbook cast, so mana/cooldown/unlearned errors stay vanilla.
  */
 public record GestureCastPacket(int slotIndex, float yaw, float pitch) implements CustomPacketPayload {
+    /** Matches {@code io.redspace.ironsspellbooks.compat.Curios.SPELLBOOK_SLOT}. */
+    private static final String SPELLBOOK_EQUIPMENT_SLOT = "spellbook";
+
     public static final CustomPacketPayload.Type<GestureCastPacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(RunicGestures.MODID, "gesture_cast"));
 
@@ -29,9 +53,79 @@ public record GestureCastPacket(int slotIndex, float yaw, float pitch) implement
     }
 
     public static void handle(GestureCastPacket packet, IPayloadContext context) {
-        context.enqueueWork(() -> RunicGestures.LOGGER.info(
-                "Gesture cast packet received: slot={}, yaw={}, pitch={}. Server cast is implemented in M3.",
-                packet.slotIndex, packet.yaw, packet.pitch));
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            if (!Float.isFinite(packet.yaw) || !Float.isFinite(packet.pitch)) {
+                return;
+            }
+            if (player.isSpectator() || !player.isAlive()) {
+                return;
+            }
+            // A gesture must never interrupt or cancel a cast that is already in progress.
+            if (MagicData.getPlayerMagicData(player).isCasting()) {
+                debug("Ignored gesture cast for {}: already casting", player.getGameProfile().getName());
+                return;
+            }
+
+            ItemStack book = Utils.getPlayerSpellbookStack(player);
+            if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
+                debug("Ignored gesture cast for {}: no equipped spellbook", player.getGameProfile().getName());
+                return;
+            }
+
+            ISpellContainer container = ISpellContainer.get(book);
+            if (container == null
+                    || packet.slotIndex < 0
+                    || packet.slotIndex >= container.getMaxSpellCount()) {
+                debug("Ignored gesture cast for {}: invalid slot {}", player.getGameProfile().getName(), packet.slotIndex);
+                return;
+            }
+
+            SpellData data = container.getSpellAtIndex(packet.slotIndex);
+            if (data == SpellData.EMPTY || data.getSpell() == null) {
+                debug("Ignored gesture cast for {}: slot {} is empty", player.getGameProfile().getName(), packet.slotIndex);
+                return;
+            }
+
+            GestureTemplate template = ModDataComponents.getTemplate(book, packet.slotIndex).orElse(null);
+            if (template == null || !template.spellId().equals(data.getSpell().getSpellId())) {
+                // Missing template, or the slot's spell changed since the gesture was drawn.
+                debug("Ignored gesture cast for {}: stale or missing gesture in slot {}",
+                        player.getGameProfile().getName(), packet.slotIndex);
+                return;
+            }
+
+            // Align the server-side view with the client's final direction so the spell (and its
+            // onCast) casts exactly where the player was looking when they released the key.
+            float yaw = Mth.wrapDegrees(packet.yaw);
+            float pitch = Mth.clamp(packet.pitch, -90.0f, 90.0f);
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+            player.setYHeadRot(yaw);
+
+            int level = data.getSpell().getLevelFor(data.getLevel(), player);
+            boolean started = data.getSpell().attemptInitiateCast(
+                    ItemStack.EMPTY,
+                    level,
+                    player.level(),
+                    player,
+                    CastSource.SPELLBOOK,
+                    true,
+                    SPELLBOOK_EQUIPMENT_SLOT);
+            if (RunicGestures.LOGGER.isDebugEnabled()) {
+                RunicGestures.LOGGER.debug("Gesture cast from {}: slot={} spell={} level={} started={}",
+                        player.getGameProfile().getName(), packet.slotIndex,
+                        data.getSpell().getSpellId(), level, started);
+            }
+        });
+    }
+
+    private static void debug(String message, Object... arguments) {
+        if (RunicGestures.LOGGER.isDebugEnabled()) {
+            RunicGestures.LOGGER.debug(message, arguments);
+        }
     }
 
     @Override

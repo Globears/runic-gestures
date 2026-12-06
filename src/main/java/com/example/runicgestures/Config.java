@@ -22,7 +22,7 @@ public final class Config {
             .defineInRange("trailRadius", 2.5, 0.5, 8.0);
 
     public static final ModConfigSpec.IntValue TRAIL_PARTICLE_DENSITY = BUILDER
-            .comment("Number of particles spawned per trail sample each frame.")
+            .comment("Number of particles spawned per accepted trail sample.")
             .defineInRange("trailParticleDensity", 1, 1, 8);
 
     public static final ModConfigSpec.BooleanValue DEBUG = BUILDER

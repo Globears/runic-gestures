@@ -16,5 +16,11 @@
   "gui.runic_gestures.status.empty_draft": "Empty draft: press Save to delete",
   "gui.runic_gestures.status.saved": "Gesture saved",
   "gui.runic_gestures.status.deleted": "Gesture deleted",
-  "message.runic_gestures.m0_key": "Gesture Cast pressed. Recognition and particle trail arrive in M3."
+  "message.runic_gestures.no_spellbook": "No spellbook equipped",
+  "message.runic_gestures.no_gestures": "No gestures on this spellbook match its spells",
+  "message.runic_gestures.casting": "Cannot draw a gesture while casting",
+  "message.runic_gestures.too_short": "Gesture too short",
+  "message.runic_gestures.pitch_limit": "Gesture discarded: looking too far up or down",
+  "message.runic_gestures.no_match": "No matching gesture",
+  "message.runic_gestures.ambiguous": "Gesture matches more than one spell"
 }
