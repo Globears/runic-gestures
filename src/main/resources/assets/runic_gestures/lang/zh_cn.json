@@ -1,0 +1,9 @@
+{
+  "block.runic_gestures.rune_drawing_table": "符文绘制台",
+  "container.runic_gestures.rune_drawing_table": "符文绘制台",
+  "itemGroup.runic_gestures": "符文手势",
+  "key.runic_gestures.gesture_cast": "手势施法",
+  "key.categories.runic_gestures": "符文手势",
+  "gui.runic_gestures.m0_canvas": "画布与保存/清除按钮：M2 实现",
+  "message.runic_gestures.m0_key": "手势施法键已按下。识别与粒子轨迹将在 M3 实现。"
+}

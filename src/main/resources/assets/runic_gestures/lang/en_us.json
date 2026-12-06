@@ -1,0 +1,9 @@
+{
+  "block.runic_gestures.rune_drawing_table": "Rune Drawing Table",
+  "container.runic_gestures.rune_drawing_table": "Rune Drawing Table",
+  "itemGroup.runic_gestures": "Runic Gestures",
+  "key.runic_gestures.gesture_cast": "Gesture Cast",
+  "key.categories.runic_gestures": "Runic Gestures",
+  "gui.runic_gestures.m0_canvas": "Canvas + Save/Clear buttons: coming in M2",
+  "message.runic_gestures.m0_key": "Gesture Cast pressed. Recognition and particle trail arrive in M3."
+}

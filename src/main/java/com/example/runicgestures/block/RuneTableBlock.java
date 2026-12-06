@@ -1,0 +1,75 @@
+package com.example.runicgestures.block;
+
+import com.example.runicgestures.menu.RuneTableMenu;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+
+public class RuneTableBlock extends BaseEntityBlock {
+    public static final MapCodec<RuneTableBlock> CODEC =
+            BlockBehaviour.simpleCodec(RuneTableBlock::new);
+
+    public RuneTableBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new RuneTableBlockEntity(pos, state);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+        player.openMenu(state.getMenuProvider(level, pos), buffer -> buffer.writeBlockPos(pos));
+        return InteractionResult.CONSUME;
+    }
+
+    @Nullable
+    @Override
+    public MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity instanceof RuneTableBlockEntity table) {
+            return new SimpleMenuProvider(
+                    (containerId, inventory, player) -> new RuneTableMenu(containerId, inventory, table),
+                    Component.translatable("container.runic_gestures.rune_drawing_table"));
+        }
+        return null;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (!state.is(newState.getBlock())) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof RuneTableBlockEntity table) {
+                table.dropContents();
+            }
+        }
+        super.onRemove(state, level, pos, newState, isMoving);
+    }
+}
