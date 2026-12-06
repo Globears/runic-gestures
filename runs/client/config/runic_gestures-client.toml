@@ -16,3 +16,7 @@ directionGateDegrees = 30.0
 trailRadius = 2.5
 #Log gesture scores and matching details.
 debug = false
+#Number of particles spawned per trail sample each frame.
+# Default: 1
+# Range: 1 ~ 8
+trailParticleDensity = 1

@@ -21,6 +21,10 @@ public final class Config {
             .comment("Distance in blocks in front of the player where gesture trail particles spawn.")
             .defineInRange("trailRadius", 2.5, 0.5, 8.0);
 
+    public static final ModConfigSpec.IntValue TRAIL_PARTICLE_DENSITY = BUILDER
+            .comment("Number of particles spawned per trail sample each frame.")
+            .defineInRange("trailParticleDensity", 1, 1, 8);
+
     public static final ModConfigSpec.BooleanValue DEBUG = BUILDER
             .comment("Log gesture scores and matching details.")
             .define("debug", false);

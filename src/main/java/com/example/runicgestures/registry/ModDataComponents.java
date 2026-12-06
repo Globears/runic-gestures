@@ -2,12 +2,15 @@ package com.example.runicgestures.registry;
 
 import com.example.runicgestures.RunicGestures;
 import com.example.runicgestures.gesture.GestureData;
+import com.example.runicgestures.gesture.GestureTemplate;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.Optional;
 
 public final class ModDataComponents {
     private static final DeferredRegister<DataComponentType<?>> COMPONENTS =
@@ -34,6 +37,24 @@ public final class ModDataComponents {
 
     public static void clear(ItemStack stack) {
         stack.remove(GESTURES.get());
+    }
+
+    public static Optional<GestureTemplate> getTemplate(ItemStack stack, int slotIndex) {
+        return get(stack).get(slotIndex);
+    }
+
+    public static void setTemplate(ItemStack stack, GestureTemplate template) {
+        set(stack, get(stack).with(template));
+    }
+
+    public static void removeTemplate(ItemStack stack, int slotIndex) {
+        GestureData current = get(stack);
+        GestureData next = current.without(slotIndex);
+        if (next.isEmpty()) {
+            clear(stack);
+        } else {
+            set(stack, next);
+        }
     }
 
     private ModDataComponents() {

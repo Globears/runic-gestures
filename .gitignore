@@ -10,6 +10,8 @@ build/
 
 # Minecraft run directory
 run/
+runs/
+logs/
 
 # OS
 .DS_Store
