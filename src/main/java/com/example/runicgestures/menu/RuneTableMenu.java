@@ -3,17 +3,14 @@ package com.example.runicgestures.menu;
 import com.example.runicgestures.block.RuneTableBlockEntity;
 import com.example.runicgestures.registry.ModBlocks;
 import com.example.runicgestures.registry.ModMenus;
+import com.example.runicgestures.registry.ModTags;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -22,8 +19,9 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.NotNull;
 
 public class RuneTableMenu extends AbstractContainerMenu {
-    public static final TagKey<Item> SPELLBOOK_TAG =
-            ItemTags.create(ResourceLocation.fromNamespaceAndPath("curios", "spellbook"));
+    /** Menu-space position of the spellbook slot (top-left of the 16x16 item). */
+    public static final int BOOK_SLOT_X = 16;
+    public static final int BOOK_SLOT_Y = 16;
 
     private final ContainerLevelAccess access;
     private final RuneTableBlockEntity blockEntity;
@@ -44,10 +42,10 @@ public class RuneTableMenu extends AbstractContainerMenu {
                 ? this.blockEntity.getItemHandler()
                 : new ItemStackHandler(1);
 
-        this.spellbookSlot = new SlotItemHandler(this.itemHandler, 0, 80, 35) {
+        this.spellbookSlot = new SlotItemHandler(this.itemHandler, 0, BOOK_SLOT_X, BOOK_SLOT_Y) {
             @Override
             public boolean mayPlace(@NotNull ItemStack stack) {
-                return stack.is(SPELLBOOK_TAG) && ISpellContainer.isSpellContainer(stack);
+                return stack.is(ModTags.SPELLBOOKS) && ISpellContainer.isSpellContainer(stack);
             }
         };
         addSlot(this.spellbookSlot);
@@ -84,7 +82,13 @@ public class RuneTableMenu extends AbstractContainerMenu {
                 if (!this.moveItemStackTo(stack, 1, this.slots.size(), true)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (!this.moveItemStackTo(stack, 0, 1, false)) {
+                slot.setChanged();
+            } else if (this.spellbookSlot.mayPlace(stack)) {
+                if (!this.moveItemStackTo(stack, 0, 1, false)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.setChanged();
+            } else {
                 return ItemStack.EMPTY;
             }
             if (stack.isEmpty()) {
@@ -99,14 +103,14 @@ public class RuneTableMenu extends AbstractContainerMenu {
     private void addPlayerInventory(Inventory inventory) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 184 + row * 18));
             }
         }
     }
 
     private void addPlayerHotbar(Inventory inventory) {
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(inventory, col, 8 + col * 18, 142));
+            addSlot(new Slot(inventory, col, 8 + col * 18, 244));
         }
     }
 }

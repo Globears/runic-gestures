@@ -4,6 +4,17 @@
   "itemGroup.runic_gestures": "符文手势",
   "key.runic_gestures.gesture_cast": "手势施法",
   "key.categories.runic_gestures": "符文手势",
-  "gui.runic_gestures.m0_canvas": "画布与保存/清除按钮：M2 实现",
+  "gui.runic_gestures.spellbook": "法术书",
+  "gui.runic_gestures.save": "保存",
+  "gui.runic_gestures.clear": "清除",
+  "gui.runic_gestures.hint_direction": "上=抬头   右=右转",
+  "gui.runic_gestures.hint_stroke": "单笔画 · 箭头起笔 · 圆点收笔",
+  "gui.runic_gestures.stale": "法术已变化：此手势已过期",
+  "gui.runic_gestures.status.select_slot": "请先选择一个法术槽位",
+  "gui.runic_gestures.status.draw_first": "请先绘制手势；清除后保存可删除",
+  "gui.runic_gestures.status.too_short": "手势太短",
+  "gui.runic_gestures.status.empty_draft": "草稿为空：点击保存即可删除",
+  "gui.runic_gestures.status.saved": "手势已保存",
+  "gui.runic_gestures.status.deleted": "手势已删除",
   "message.runic_gestures.m0_key": "手势施法键已按下。识别与粒子轨迹将在 M3 实现。"
 }

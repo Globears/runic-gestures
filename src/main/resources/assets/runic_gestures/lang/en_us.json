@@ -4,6 +4,17 @@
   "itemGroup.runic_gestures": "Runic Gestures",
   "key.runic_gestures.gesture_cast": "Gesture Cast",
   "key.categories.runic_gestures": "Runic Gestures",
-  "gui.runic_gestures.m0_canvas": "Canvas + Save/Clear buttons: coming in M2",
+  "gui.runic_gestures.spellbook": "Spellbook",
+  "gui.runic_gestures.save": "Save",
+  "gui.runic_gestures.clear": "Clear",
+  "gui.runic_gestures.hint_direction": "Up = look up   Right = turn right",
+  "gui.runic_gestures.hint_stroke": "One stroke · arrow = start · dot = end",
+  "gui.runic_gestures.stale": "Spell changed: this gesture is stale",
+  "gui.runic_gestures.status.select_slot": "Select a spell slot first",
+  "gui.runic_gestures.status.draw_first": "Draw a gesture, or press Clear then Save to delete",
+  "gui.runic_gestures.status.too_short": "Gesture too short",
+  "gui.runic_gestures.status.empty_draft": "Empty draft: press Save to delete",
+  "gui.runic_gestures.status.saved": "Gesture saved",
+  "gui.runic_gestures.status.deleted": "Gesture deleted",
   "message.runic_gestures.m0_key": "Gesture Cast pressed. Recognition and particle trail arrive in M3."
 }

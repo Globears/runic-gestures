@@ -2,6 +2,8 @@ package com.example.runicgestures.block;
 
 import com.example.runicgestures.menu.RuneTableMenu;
 import com.example.runicgestures.registry.ModBlockEntities;
+import com.example.runicgestures.registry.ModTags;
+import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -20,6 +22,16 @@ import org.jetbrains.annotations.NotNull;
 public class RuneTableBlockEntity extends BlockEntity implements MenuProvider {
     private final ItemStackHandler itemHandler = new ItemStackHandler(1) {
         @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, @NotNull ItemStack stack) {
+            return stack.is(ModTags.SPELLBOOKS) && ISpellContainer.isSpellContainer(stack);
+        }
+
+        @Override
         protected void onContentsChanged(int slot) {
             setChanged();
         }
@@ -34,7 +46,7 @@ public class RuneTableBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public void dropContents() {
-        if (level == null) {
+        if (level == null || level.isClientSide) {
             return;
         }
         for (int i = 0; i < itemHandler.getSlots(); i++) {
