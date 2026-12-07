@@ -17,7 +17,7 @@
 | 轨迹输入 | 视角转动轨迹：`x = yaw 增量`，`y = pitch 增量（抬头为正）` |
 | 绘制期间移动 | 允许正常移动/跳跃 |
 | 松手后视角 | 保持结束朝向，不回正 |
-| 施法中按手势键 | 忽略，不取消当前施法 |
+| 施法中按手势键 | 允许绘制；松手后按原版 QuickCast 语义中断 / 切换（见 §5.5） |
 | 手势绑定 | 按“法术书槽位 index”存储，同时记录绘制时的法术 ID；法术变化后手势过期 |
 | 模板数量 | 每槽位 1 个模板，可重画覆盖 |
 | 识别库 | $1（Dollar One），单笔画 |
@@ -159,11 +159,11 @@ GestureTemplate
 ### 5.2 开始绘制的前置检查（客户端）
 
 - `Minecraft.screen == null`
-- 未在施法（`ClientMagicData.isCasting()`）
 - 不在 spectator / 未死亡
 - 玩家装备了主法术书（`Utils.getPlayerSpellbookStack`，Curios `spellbook` 槽）
 - 法术书有 DataComponent，且至少一个“槽位有法术 + 模板 spellId 匹配”的手势
-- 否则：动作栏提示（无法术书 / 未绘制手势 / 正在施法），不开始记录
+- 否则：动作栏提示（无法术书 / 未绘制手势），不开始记录
+- **正在施法不是拒绝理由**（M5 起）：读条/引导期间允许开始绘制，见 §5.5。
 
 ### 5.3 绘制期间
 
@@ -178,6 +178,7 @@ GestureTemplate
   - 打开任意 Screen（原版 GUI / 绘制台）
   - 法术轮盘被打开（检测 `SpellWheelOverlay.instance.active`，需要完整 mod jar）
   - 死亡 / 切换世界 / 掉线
+  - 注意：**自身或别人的施法开始/结束都不是取消条件**（见 §5.5）；绘制中途打开界面时，Iron's 自己也会取消当前施法（`ClientPlayerEvents.onPlayerOpenScreen`）。
 - 输入抑制：
   - 绘制期间取消 `InputEvent.InteractionKeyMappingTriggered` 的 attack/use，避免误攻击/误右键
   - 不尝试用 mixin 屏蔽 Iron's 的其他自定义键（如 R/V）；第一版接受边缘情况
@@ -193,6 +194,29 @@ GestureTemplate
 - 成功：发送 `GestureCastPacket(slotIndex, finalYaw, finalPitch)`
 - 不在客户端预测施法/扣蓝；等服务端正常同步 cast state
 
+### 5.5 与进行中的施法交互（M5）
+
+**提交时机**：按下手势键只是开始采样，正在进行的读条/引导**继续正常执行**；松手并识别成功后，服务端才决定这次手势要做什么。因此画错、太短、识别失败都**零代价**（不会取消旧施法；引导也不会因绘制而吃冷却）。
+
+**判定**：服务端在收到 `GestureCastPacket` 时按自己的权威状态决定（见 `CastSwitchPolicy`），客户端不参与分支：
+
+| 收包时服务端状态 | 画出的法术 | 行为 | 旧施法冷却 |
+|---|---|---|---|
+| 空闲 | 任意 | 正常施放 | — |
+| LONG 读条中 | 同 | 只中断，不重放 | 不吃 |
+| LONG 读条中 | 异 | 取消旧的 + 起手新的（朝向=手势终点） | 不吃 |
+| CONTINUOUS 引导中 | 同 | 只中断 | **吃**（否则可无限重置引导） |
+| CONTINUOUS 引导中 | 异 | 取消旧的 + 起手新的 | **吃** |
+| 任意 | 异，但蓝不够/冷却/未学 | 什么都不做，旧施法继续 | 不产生 |
+| 任意 | 异，但 `checkPreCastConditions` 失败（无目标等） | 旧的已被取消 + 原版报错 | 按原版 |
+
+- 冷却规则逐字照抄原版：`cancelCast(triggerCooldown = castType != LONG)`；同法术分支由 `attemptInitiateCast()` 内部的 `Utils.serverSideCancelCast()` 处理（仅 CONTINUOUS 吃冷却）。
+- 切换前只预检 `canBeCastedBy`（纯查询）。**不要**预检 `checkPreCastConditions`：它成功时会写 `additionalCastData`、发目标消息、甚至生成目标指示实体（如 `ScorchSpell`），不能调用两次。
+- 同法术“只中断”依赖 `attemptInitiateCast()` 在 `isCasting()` 时的内部分支，不额外调用 `castSpell`。
+- **静默**：不新增任何“已中断/已切换”提示，读条条与音效就是反馈。
+- recast 类法术（`FlamingBarrage`、`EldritchBlast`、`ThunderStep` 等 INSTANT+recast）在段落之间 `isCasting == false`，所以每次绘制天然消耗一段，无需特殊处理；`SummonSwords` / `RaiseDead`（LONG+recast）每段是一次完整读条，读条中途打断**不消耗**段数。
+- 已知限制：短读条（5-20 tick）可能在 1-1.5 秒的绘制过程中自然结束，此时“同法术”会变成**重放一次**（服务端只看收包瞬间的状态）。
+
 ---
 
 ## 六、服务端
@@ -203,15 +227,17 @@ GestureTemplate
 2. `ISpellContainer.isSpellContainer(book)`，取 `ISpellContainer.get(book)`。
 3. `SpellData data = container.getSpellAtIndex(slotIndex)`；若 `SpellData.EMPTY` → 拒绝。
 4. 读法术书 DataComponent，校验 `template.spellId.equals(data.getSpell().getSpellId())`；不匹配 → 拒绝（防过期/防伪造）。
-5. `serverPlayer.setYRot(packet.yaw); serverPlayer.setXRot(packet.pitch);`（并同步 head rot），确保 `onCast` 读取的朝向与客户端结束朝向一致。
-6. `int level = data.getSpell().getLevelFor(data.getLevel(), serverPlayer);`
-7. `data.getSpell().attemptInitiateCast(ItemStack.EMPTY, level, serverPlayer.level, serverPlayer, CastSource.SPELLBOOK, true, "spellbook");`
-8. 失败时原版会发 action bar 错误（mana/cooldown/unlearned）；不需要额外处理。
+5. `CastSwitchPolicy.decide(magicData.isCasting(), magicData.getCastingSpellId(), spell.getSpellId())` → `CAST` / `INTERRUPT` / `SWITCH`。
+6. 仅 `SWITCH`：先 `spell.canBeCastedBy(level, CastSource.SPELLBOOK, magicData, serverPlayer)`；失败则发原版错误并 **return**（不动旧施法）；成功则 `CancelCastPacket.cancelCast(serverPlayer, magicData.getCastType() != CastType.LONG)`。
+7. `serverPlayer.setYRot(yaw); setXRot(pitch); setYHeadRot(yaw);`（在取消之后、施法之前），确保 `onCast` 读取的朝向与客户端结束朝向一致。
+8. `spell.attemptInitiateCast(ItemStack.EMPTY, level, serverPlayer.level(), serverPlayer, CastSource.SPELLBOOK, true, "spellbook")`：`INTERRUPT` 时它内部取消旧施法并返回 false；`CAST`/`SWITCH` 时正常起手。
+9. 失败时原版会发 action bar 错误（mana/cooldown/unlearned）；不需要额外处理。
 
 ### 6.2 安全边界
 
 - 客户端只发槽位，不发法术 ID / 等级；服务端从物品解析。
 - 客户端识别可被伪造，但效果等价于现有 `QuickCastPacket`，不引入新的作弊面。
+- 打断/切换同样等价于原版快捷施法：客户端无法获得超出 QuickCast 的能力（连续施法的冷却规则也原版一致）。
 - 服务端校验模板 spellId，避免槽位换法术后旧手势误放新法术。
 
 ---
@@ -321,7 +347,7 @@ com.example.runicgestures
 4. 检查：不改变当前 SpellSelection；轮盘/HUD 原选择不变。
 5. 检查：槽位换法术后手势过期、不施放、绘制台提示。
 6. 检查：pitch 触界、太短、无匹配、歧义、无手势、未装备法术书。
-7. 检查：施法中按 G 被忽略；打开 GUI/轮盘取消绘制；死亡/切世界重置。
+7. 检查：施法中按 G **可以**绘制；读条中画异法术=切换、画同法术=中断（无重放）；引导中打断按原版吃冷却；打开 GUI/轮盘取消绘制；死亡/切世界重置。
 8. 检查：世界重载后模板仍在；两本不同法术书各自模板独立。
 9. 多人：两个玩家各自模板；粒子只有自己可见。
 10. 边界：贴墙粒子被遮挡（已接受）；第三人称；移动中绘制。
@@ -336,14 +362,15 @@ com.example.runicgestures
 4. **客户端识别可伪造**：等价于 QuickCast，接受。
 5. **版本耦合**：依赖 Iron's 完整 jar；其内部行为可能升级变化，pin 版本。
 6. **默认键冲突**：`G` 可重绑定；绘制期间不屏蔽 Iron's 的 R/V，属于已知边缘情况。
-7. **后续可选**：试画模式、屏幕辅助轨迹、附近玩家可见、配方/正式美术、屏蔽其他键的 mixin。
+7. **短读条的同法术重放**：松手时服务端按当前状态判定，5-20 tick 的 LONG 法术可能在绘制期间自然结束，于是“同法术”变成重放一次。这是 M5 决策 4 的已知限制；若要消除，需要在按下手势键时快照 `castingSpellId` 并随包发送。
+8. **后续可选**：试画模式、屏幕辅助轨迹、附近玩家可见、配方/正式美术、屏蔽其他键的 mixin。
 
 ---
 
 ## 十二、实现任务拆分（可执行 checklist）
 
 > 这不是重复的设计文档，而是按依赖排序、每项都有产出/验收标准的任务清单。
-> 顺序：M0 → M1 → M2 → M3 → M4。M2/M3 在 M1 完成后可部分并行，但单人开发建议顺序推进。
+> 顺序：M0 → M1 → M2 → M3 → M4 → M5。M2/M3 在 M1 完成后可部分并行，但单人开发建议顺序推进。
 
 ### M0 — 工程骨架
 
@@ -378,7 +405,7 @@ com.example.runicgestures
 
 | 任务 | 产出 | 验收 |
 |---|---|---|
-| M3.1 输入状态机 | 手势键按住/松开；前置检查（GUI/施法/死亡/spectator/法术书/模板）；打开 Screen 或轮盘取消；取消 attack/use | 按住开始、松开结束；打开背包取消；施法中按 G 无反应 |
+| M3.1 输入状态机 | 手势键按住/松开；前置检查（GUI/死亡/spectator/法术书/模板）；打开 Screen 或轮盘取消；取消 attack/use | 按住开始、松开结束；打开背包取消（“施法中禁止”在 M5 已放开） |
 | M3.2 轨迹采样 | 每帧 yaw/pitch 累积；yaw wrap；pitch 触界作废；最小长度/点数/去噪 | 慢速/快速画都能采样；触顶提示作废；太短不识别 |
 | M3.3 粒子轨迹 | `eye + look * trailRadius` 生成短寿命粒子；按角距离节流；仅客户端 | 空中可见符文轨迹；其他玩家看不到；贴墙时可被遮挡（接受） |
 | M3.4 识别与发包 | 调用 `GestureMatcher`；成功发 `GestureCastPacket(slotIndex, finalYaw, finalPitch)`；失败发动作栏消息 | 匹配成功/失败/歧义均有正确反馈 |
@@ -394,6 +421,25 @@ com.example.runicgestures
 | M4.3 识别调参 | 用真实绘制样本调整阈值/门限；debug 输出每槽位分数 | 常用手势稳定；相似手势可区分；误识别率可接受 |
 | M4.4 构建与联调 | `gradlew build`；把 addon jar 与 Iron's/Curios 一起放入客户端/服务端 | 专用服务器 + 客户端均正常；无客户端类加载错误 |
 | M4.5 文档 | README：操作方式、绘制台用法、配置、已知限制 | 新玩家能按文档完成一次手势施法 |
+
+### M5 — 与进行中的施法交互（替代 M3.1 中“施法中按 G 无反应”）
+
+| 任务 | 产出 | 验收 |
+|---|---|---|
+| M5.1 决策模型 | `gesture/CastSwitchPolicy`：`CAST` / `INTERRUPT` / `SWITCH` 纯函数 + 单测 | `gradlew test` 通过；4 个用例覆盖空闲/同法术/异法术/空 id |
+| M5.2 客户端放行 | `GestureCastHandler.tryStart()` 不再因 `isCasting()` 拒绝；`shouldCancel()` 不再因施法取消；删除 `message.runic_gestures.casting` | 读条/引导中按 G 能开始绘制并显示轨迹；绘制中途读条结束不打断绘制 |
+| M5.3 服务端语义 | `GestureCastPacket`：`SWITCH` 先 `canBeCastedBy` 预检再 `cancelCast(castType != LONG)`；`INTERRUPT` 交给 `attemptInitiateCast` 内部取消；朝向在取消后、施法前对齐 | §5.5 语义表全部成立；蓝不够时不放弃旧施法 |
+| M5.4 验证 | 手动矩阵：读条/引导 × 同/异 × 蓝够/不够 × 延迟；recast 连续段；`SummonSwords` 打断不掉段 | 见 §10.2 第 7 条与 M5 验证清单 |
+
+M5 手动验证清单：
+
+1. 读条中画异法术 → 旧读条消失且不进冷却，新法术朝手势终点起手。
+2. 读条中画同法术（读条未结束）→ 只中断，不扣蓝、不进冷却、不重放。
+3. 引导中画同法术 → 中断并进冷却；画异法术 → 取消并进冷却后起手新法术。
+4. 引导中画错/太短/触 pitch 上限 → 引导继续，无任何消耗。
+5. 目标法术蓝不够/冷却/未学 → 旧施法继续，出现原版报错。
+6. `FlamingBarrage`/`EldritchBlast` 连画 N 次 = N 段；`SummonSwords` 读条中途打断不消耗段数、重画可续。
+7. 100-200ms 延迟下重复 1/2；绘制中打开背包或按 V 换了法术。
 
 ### 每项任务的统一完成标准
 

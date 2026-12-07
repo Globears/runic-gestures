@@ -14,7 +14,6 @@ import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.spells.SpellSlot;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
-import io.redspace.ironsspellbooks.player.ClientMagicData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -42,7 +41,9 @@ import java.util.Map;
  * table ({@code x = yaw delta}, right positive; {@code y = startPitch - pitch}, up positive).
  *
  * <p>The stroke is cancelled, without casting, when a screen opens, the spell wheel opens, the
- * player dies/leaves/is a spectator, the world changes, or a cast begins by another means.
+ * player dies/leaves/is a spectator, or the world changes. Starting the stroke while Iron's is
+ * already casting is allowed: the old cast keeps running while the stroke is drawn, and the server
+ * applies vanilla quick-cast semantics on release (see {@link com.example.runicgestures.gesture.CastSwitchPolicy}).
  */
 @EventBusSubscriber(modid = RunicGestures.MODID, value = Dist.CLIENT)
 public final class GestureCastHandler {
@@ -50,7 +51,7 @@ public final class GestureCastHandler {
     private static final double MIN_SAMPLE_DISTANCE = 0.25;
     private static final double MIN_SAMPLE_DISTANCE_SQR = MIN_SAMPLE_DISTANCE * MIN_SAMPLE_DISTANCE;
     /** Minimum total stroke length, in view degrees. */
-    private static final double MIN_PATH_LENGTH = 25.0;
+    private static final double MIN_PATH_LENGTH = 2.0;
     /** Fewer samples than this is a tap, not a gesture; the start point counts as one. */
     private static final int MIN_SAMPLES = 4;
     private static final int MAX_SAMPLES = 4096;
@@ -112,10 +113,6 @@ public final class GestureCastHandler {
             return;
         }
         if (!player.isAlive() || player.isDeadOrDying() || player.isSpectator()) {
-            return;
-        }
-        if (ClientMagicData.isCasting()) {
-            message(player, "casting");
             return;
         }
 
@@ -220,8 +217,9 @@ public final class GestureCastHandler {
         if (SpellWheelOverlay.instance != null && SpellWheelOverlay.instance.active) {
             return true;
         }
-        // Starting any other cast mid-stroke must not be interrupted by this gesture.
-        return ClientMagicData.isCasting();
+        // An ongoing cast is deliberately not a cancel reason: the server decides on release whether
+        // the finished stroke interrupts that cast, switches to another spell, or casts normally.
+        return false;
     }
 
     // ----------------------------------------------------------------- finish

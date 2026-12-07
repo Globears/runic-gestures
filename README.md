@@ -55,7 +55,7 @@ Run the tests with:
 
 ## M3 checklist
 
-- [x] Input state machine: hold/release on the gesture key, pre-checks (screen/casting/death/spectator/spellbook/templates), cancel on screen or spell wheel, suppress attack/use while drawing
+- [x] Input state machine: hold/release on the gesture key, pre-checks (screen/death/spectator/spellbook/templates), cancel on screen or spell wheel, suppress attack/use while drawing
 - [x] Per-render-frame yaw/pitch sampling: `yaw` accumulated with wrap, pitch limit discard, minimum length/points, noise filtering
 - [x] Client-only particle trail at `eye + look * trailRadius`, angle-throttled
 - [x] Recognition on release with threshold/margin/direction gate; action-bar feedback; `GestureCastPacket` on success
@@ -64,9 +64,20 @@ Run the tests with:
 
 Manual in-game verification (drawing table → equip book → hold `G` → cast) still requires a human tester; see `docs/IMPLEMENTATION.md` section 10.2.
 
+## M5 checklist
+
+- [x] `gesture/CastSwitchPolicy`: pure `CAST` / `INTERRUPT` / `SWITCH` decision with unit tests
+- [x] Drawing starts and continues while Iron's is casting (no `isCasting()` gate in `GestureCastHandler`)
+- [x] On release the server mirrors vanilla quick cast: pre-check `canBeCastedBy` before abandoning an ongoing cast, `cancelCast(castType != LONG)` on switch, `attemptInitiateCast` for the same-spell interrupt (cooldown only for CONTINUOUS)
+- [x] View alignment happens after the cancel and before the new cast; no new payload fields, no config toggle
+- [x] Recast spells keep working per-draw (segment per stroke); interrupting a LONG cast does not consume a recast segment
+- [x] Docs (§5.5, §6.1, §11) and this README updated
+
 ## Notes
 
-- The design and task breakdown are in `docs/IMPLEMENTATION.md`, so a fresh conversation can start with: "Read `docs/IMPLEMENTATION.md` and continue from M4."
+- The design and task breakdown are in `docs/IMPLEMENTATION.md`, so a fresh conversation can start with: "Read `docs/IMPLEMENTATION.md` and continue from M5."
 - `neo_version` is `21.1.231` to use the locally cached NeoForge userdev. Iron's `1.21.1-3.16.4` is built against 21.1.200 and runs on 21.1.231.
-- No mixins are used in M0–M3.
+- Drawing is allowed while a spell is being cast. The ongoing cast keeps running during the stroke; on release the server applies vanilla quick-cast semantics (`gesture/CastSwitchPolicy`): the same spell's glyph interrupts it (never re-casts), another spell's glyph cancels it and starts the new one. A channeled cast pays its cooldown when interrupted, a long cast does not.
+- Known limitation: because the decision uses the server's state when the packet arrives, a short LONG cast (5-20 ticks) may finish during the 1-1.5s stroke, in which case the same glyph re-casts instead of interrupting.
+- No mixins are used in M0–M5.
 - Gesture points are stored as the resampled stroke in canvas coordinates (x right, y up). Rotation/scale normalization happens at match time, so normalization tuning does not require re-drawing templates.

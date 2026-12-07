@@ -1,17 +1,23 @@
 package com.example.runicgestures.network;
 
 import com.example.runicgestures.RunicGestures;
+import com.example.runicgestures.gesture.CastSwitchPolicy;
 import com.example.runicgestures.gesture.GestureTemplate;
 import com.example.runicgestures.registry.ModDataComponents;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
+import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+import io.redspace.ironsspellbooks.api.spells.CastResult;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
+import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.util.Utils;
+import io.redspace.ironsspellbooks.network.casting.CancelCastPacket;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -26,11 +32,14 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * Validation mirrors the design doc (section 6):
  * <ol>
  *     <li>equipped Curios spellbook with a spell container,</li>
- *     <li>slot holds a spell and a gesture template whose recorded spell id still matches,</li>
- *     <li>player is not already casting (a gesture must never cancel an ongoing cast).</li>
+ *     <li>slot holds a spell and a gesture template whose recorded spell id still matches.</li>
  * </ol>
- * Casting then reuses {@link io.redspace.ironsspellbooks.api.spells.AbstractSpell#attemptInitiateCast}
- * exactly like a normal spellbook cast, so mana/cooldown/unlearned errors stay vanilla.
+ *
+ * <p>A cast that is already running is handled like a vanilla quick cast (see
+ * {@link CastSwitchPolicy}): drawing the same spell's glyph interrupts it, drawing another spell's
+ * glyph cancels it and starts the new one. Casting then reuses
+ * {@link io.redspace.ironsspellbooks.api.spells.AbstractSpell#attemptInitiateCast} exactly like a
+ * normal spellbook cast, so mana/cooldown/unlearned errors stay vanilla.
  */
 public record GestureCastPacket(int slotIndex, float yaw, float pitch) implements CustomPacketPayload {
     /** Matches {@code io.redspace.ironsspellbooks.compat.Curios.SPELLBOOK_SLOT}. */
@@ -63,11 +72,6 @@ public record GestureCastPacket(int slotIndex, float yaw, float pitch) implement
             if (player.isSpectator() || !player.isAlive()) {
                 return;
             }
-            // A gesture must never interrupt or cancel a cast that is already in progress.
-            if (MagicData.getPlayerMagicData(player).isCasting()) {
-                debug("Ignored gesture cast for {}: already casting", player.getGameProfile().getName());
-                return;
-            }
 
             ItemStack book = Utils.getPlayerSpellbookStack(player);
             if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
@@ -97,6 +101,31 @@ public record GestureCastPacket(int slotIndex, float yaw, float pitch) implement
                 return;
             }
 
+            AbstractSpell spell = data.getSpell();
+            MagicData magicData = MagicData.getPlayerMagicData(player);
+            int level = spell.getLevelFor(data.getLevel(), player);
+
+            CastSwitchPolicy.Action action = CastSwitchPolicy.decide(
+                    magicData.isCasting(), magicData.getCastingSpellId(), spell.getSpellId());
+
+            // Cancelling an ongoing cast is only acceptable if the new cast can actually start.
+            // canBeCastedBy() is a pure query (mana / cooldown / learned), unlike
+            // checkPreCastConditions(), which mutates cast data and spawns targeting entities.
+            if (action == CastSwitchPolicy.Action.SWITCH) {
+                CastResult precheck = spell.canBeCastedBy(level, CastSource.SPELLBOOK, magicData, player);
+                if (!precheck.isSuccess()) {
+                    if (precheck.message != null) {
+                        player.connection.send(new ClientboundSetActionBarTextPacket(precheck.message));
+                    }
+                    debug("Gesture cast from {} left the ongoing cast alone: {} cannot start",
+                            player.getGameProfile().getName(), spell.getSpellId());
+                    return;
+                }
+                // Same cooldown rule as vanilla quick cast: a long cast is abandoned for free,
+                // a channeled cast pays its cooldown (otherwise channels could be reset freely).
+                CancelCastPacket.cancelCast(player, magicData.getCastType() != CastType.LONG);
+            }
+
             // Align the server-side view with the client's final direction so the spell (and its
             // onCast) casts exactly where the player was looking when they released the key.
             float yaw = Mth.wrapDegrees(packet.yaw);
@@ -105,8 +134,11 @@ public record GestureCastPacket(int slotIndex, float yaw, float pitch) implement
             player.setXRot(pitch);
             player.setYHeadRot(yaw);
 
-            int level = data.getSpell().getLevelFor(data.getLevel(), player);
-            boolean started = data.getSpell().attemptInitiateCast(
+            // INTERRUPT: attemptInitiateCast() sees isCasting() and calls
+            // Utils.serverSideCancelCast() (cooldown only for CONTINUOUS), then returns false,
+            // so the same spell is interrupted without being cast a second time.
+            // CAST / SWITCH: starts the spell through the normal spellbook path.
+            boolean started = spell.attemptInitiateCast(
                     ItemStack.EMPTY,
                     level,
                     player.level(),
@@ -115,9 +147,9 @@ public record GestureCastPacket(int slotIndex, float yaw, float pitch) implement
                     true,
                     SPELLBOOK_EQUIPMENT_SLOT);
             if (RunicGestures.LOGGER.isDebugEnabled()) {
-                RunicGestures.LOGGER.debug("Gesture cast from {}: slot={} spell={} level={} started={}",
+                RunicGestures.LOGGER.debug("Gesture cast from {}: slot={} spell={} level={} action={} started={}",
                         player.getGameProfile().getName(), packet.slotIndex,
-                        data.getSpell().getSpellId(), level, started);
+                        spell.getSpellId(), level, action, started);
             }
         });
     }
