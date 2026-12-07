@@ -5,7 +5,9 @@ import com.example.runicgestures.registry.ModBlocks;
 import com.example.runicgestures.registry.ModMenus;
 import com.example.runicgestures.registry.ModTags;
 import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
+import io.redspace.ironsspellbooks.api.util.Utils;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -17,6 +19,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class RuneTableMenu extends AbstractContainerMenu {
     /** Menu-space position of the spellbook slot (top-left of the 16x16 item). */
@@ -42,16 +45,43 @@ public class RuneTableMenu extends AbstractContainerMenu {
                 ? this.blockEntity.getItemHandler()
                 : new ItemStackHandler(1);
 
-        this.spellbookSlot = new SlotItemHandler(this.itemHandler, 0, BOOK_SLOT_X, BOOK_SLOT_Y) {
-            @Override
-            public boolean mayPlace(@NotNull ItemStack stack) {
-                return stack.is(ModTags.SPELLBOOKS) && ISpellContainer.isSpellContainer(stack);
-            }
-        };
+        // When the table itself is empty, present the player's equipped Curios spellbook in the
+        // book slot instead of making them take it out of the curio slot first: the slot reads and
+        // writes the worn book directly (same idea as Iron's inscription table). Only the server
+        // decides; the client menu always mirrors the block entity slot and receives the contents
+        // from the normal container sync.
+        Container wornSpellbook = !inventory.player.level().isClientSide
+                && this.blockEntity != null
+                && this.itemHandler.getStackInSlot(0).isEmpty()
+                && isSpellbook(Utils.getPlayerSpellbookStack(inventory.player))
+                ? new EquippedSpellbookContainer(inventory.player)
+                : null;
+
+        if (wornSpellbook != null) {
+            this.spellbookSlot = new Slot(wornSpellbook, 0, BOOK_SLOT_X, BOOK_SLOT_Y) {
+                @Override
+                public boolean mayPlace(@NotNull ItemStack stack) {
+                    return isSpellbook(stack);
+                }
+            };
+        } else {
+            this.spellbookSlot = new SlotItemHandler(this.itemHandler, 0, BOOK_SLOT_X, BOOK_SLOT_Y) {
+                @Override
+                public boolean mayPlace(@NotNull ItemStack stack) {
+                    return isSpellbook(stack);
+                }
+            };
+        }
         addSlot(this.spellbookSlot);
 
         addPlayerInventory(inventory);
         addPlayerHotbar(inventory);
+    }
+
+    private static boolean isSpellbook(@Nullable ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && stack.is(ModTags.SPELLBOOKS)
+                && ISpellContainer.isSpellContainer(stack);
     }
 
     public RuneTableBlockEntity getBlockEntity() {

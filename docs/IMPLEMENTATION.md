@@ -96,6 +96,7 @@ GestureTemplate
 
 - 模板写在法术书物品的 DataComponent 上。
 - 绘制台只修改“菜单槽里的那本法术书”；施法时读“Curios spellbook 槽里的那本法术书”。
+- 绘制台为空时，槽位直接代理玩家已装备的 Curios 法术书（见 §7.1），此时两处是同一本书。
 - 两本法术书是不同物品时，各自拥有自己的手势；只有装备的那本参与施法。
 
 ---
@@ -278,6 +279,10 @@ GestureTemplate
   - 方块模型使用原版材质引用（如 `minecraft:block/enchanting_table_*` 风格）或简单 cube
   - GUI 背景用 `GuiGraphics.fill` 画深色面板 + 网格，不依赖自定义贴图
 - 破坏方块时掉落法术书
+- 打开 GUI 时，如果方块实体本身没有法术书、而玩家 Curios `spellbook` 槽里装备了法术书，则书槽直接代理那本已装备的书（`EquippedSpellbookContainer`）：右键绘制台即可直接编辑，无需先把书从饰品栏取出。
+  - 物品不离开 Curios 位置，手势 DataComponent 直接写在装备中的书上；关闭/崩溃/断线都不会复制或丢失
+  - 取出书槽里的书 = 卸下饰品；放入另一本 = 装备到 spellbook 槽
+  - 方块实体里已有法术书时优先显示方块实体里的那本，玩家装备的书保持在饰品栏
 - 加入创造模式标签；第一版不做配方
 
 ### 7.2 GUI 交互
