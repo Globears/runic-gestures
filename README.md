@@ -2,7 +2,7 @@
 
 An addon for **Iron's Spells 'n Spellbooks** (Minecraft 1.21.1 / NeoForge) that adds gesture-based spellcasting.
 
-Current state: **M3 complete** (gesture casting works end to end). The addon loads, registers the Rune Drawing Table block/menu/screen, a creative tab, the gesture keybind, the persistent/networked `runic_gestures:gestures` data component, and the gesture-cast packet. The $1 stroke processing and multi-slot matcher are covered by unit tests. Holding the gesture key samples the view rotation per render frame, displays a client-only particle trail, matches the stroke against the equipped spellbook's templates on release, and asks the server to cast the matching slot through Iron's normal `attemptInitiateCast` path.
+Current state: **M6 complete** (gesture casting works end to end, interacts with a cast that is already in progress, and supports a "tap" shortcut). The addon loads, registers the Rune Drawing Table block/menu/screen, a creative tab, the gesture keybind, the persistent/networked `runic_gestures:gestures` data component, and the gesture-cast packet. The $1 stroke processing, multi-slot matcher, cast-switch policy and tap lookup are covered by unit tests. Holding the gesture key samples the view rotation per render frame, displays a client-only particle trail, matches the stroke against the equipped spellbook's templates on release, and asks the server to cast the matching slot through Iron's normal `attemptInitiateCast` path. A stroke shorter than 5° is treated as a tap and repeats the spell being cast (interrupting it) or the last gesture spell.
 
 ## Requirements
 
@@ -73,11 +73,21 @@ Manual in-game verification (drawing table → equip book → hold `G` → cast)
 - [x] Recast spells keep working per-draw (segment per stroke); interrupting a LONG cast does not consume a recast segment
 - [x] Docs (§5.5, §6.1, §11) and this README updated
 
+## M6 checklist
+
+- [x] `gesture/GestureLookup.findSlotForSpell`: resolves a spell id to the lowest slot that still has a matching template, with unit tests
+- [x] `TAP_MAX_PATH_LENGTH = 5.0`: strokes shorter than that (or with fewer than 4 samples) are a tap, checked after `pitch_limit` and before shape recognition
+- [x] Tap target: the spell currently being cast (`INTERRUPT`), otherwise the last spell cast with a gesture (`CAST`, consumes the next recast segment if active)
+- [x] Unresolvable tap shows `too_short`; while casting it never falls back to another spell
+- [x] `lastGestureSpellId` updated on every successful gesture match; no new packets, no server state, no config toggle
+- [x] Docs (§5.4, §5.6, §11, M6) and this README updated
+
 ## Notes
 
-- The design and task breakdown are in `docs/IMPLEMENTATION.md`, so a fresh conversation can start with: "Read `docs/IMPLEMENTATION.md` and continue from M5."
+- The design and task breakdown are in `docs/IMPLEMENTATION.md`, so a fresh conversation can start with: "Read `docs/IMPLEMENTATION.md` and continue from M6."
 - `neo_version` is `21.1.231` to use the locally cached NeoForge userdev. Iron's `1.21.1-3.16.4` is built against 21.1.200 and runs on 21.1.231.
 - Drawing is allowed while a spell is being cast. The ongoing cast keeps running during the stroke; on release the server applies vanilla quick-cast semantics (`gesture/CastSwitchPolicy`): the same spell's glyph interrupts it (never re-casts), another spell's glyph cancels it and starts the new one. A channeled cast pays its cooldown when interrupted, a long cast does not.
-- Known limitation: because the decision uses the server's state when the packet arrives, a short LONG cast (5-20 ticks) may finish during the 1-1.5s stroke, in which case the same glyph re-casts instead of interrupting.
-- No mixins are used in M0–M5.
+- A tap (stroke under 5°) is a shortcut: while casting it interrupts that cast, otherwise it recasts the last spell cast with a gesture (continuing a recast chain for free when one is active). It resolves through the equipped spellbook by spell id, so swapping books cannot select the wrong spell.
+- Known limitation: because the decision uses the server's state when the packet arrives, a short LONG cast (5-20 ticks) may finish during the 1-1.5s stroke, in which case the same glyph re-casts instead of interrupting. A tap is short enough that this rarely happens.
+- No mixins are used in M0–M6.
 - Gesture points are stored as the resampled stroke in canvas coordinates (x right, y up). Rotation/scale normalization happens at match time, so normalization tuning does not require re-drawing templates.

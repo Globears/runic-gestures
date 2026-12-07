@@ -2,6 +2,7 @@ package com.example.runicgestures.client;
 
 import com.example.runicgestures.Config;
 import com.example.runicgestures.RunicGestures;
+import com.example.runicgestures.gesture.GestureLookup;
 import com.example.runicgestures.gesture.GestureMatcher;
 import com.example.runicgestures.gesture.GestureProcessing;
 import com.example.runicgestures.gesture.GestureTemplate;
@@ -14,6 +15,7 @@ import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.spells.SpellSlot;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
+import io.redspace.ironsspellbooks.player.ClientMagicData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
@@ -44,14 +46,18 @@ import java.util.Map;
  * player dies/leaves/is a spectator, or the world changes. Starting the stroke while Iron's is
  * already casting is allowed: the old cast keeps running while the stroke is drawn, and the server
  * applies vanilla quick-cast semantics on release (see {@link com.example.runicgestures.gesture.CastSwitchPolicy}).
+ *
+ * <p>A stroke too short to be a shape ("tap") repeats the spell that is currently being cast
+ * (interrupting it) or the last spell cast with a gesture, instead of being rejected. See
+ * {@link GestureLookup} and {@code finish(Minecraft)}.
  */
 @EventBusSubscriber(modid = RunicGestures.MODID, value = Dist.CLIENT)
 public final class GestureCastHandler {
     /** Minimum distance between two recorded samples, in view degrees (noise filter). */
     private static final double MIN_SAMPLE_DISTANCE = 0.25;
     private static final double MIN_SAMPLE_DISTANCE_SQR = MIN_SAMPLE_DISTANCE * MIN_SAMPLE_DISTANCE;
-    /** Minimum total stroke length, in view degrees. */
-    private static final double MIN_PATH_LENGTH = 2.0;
+    /** Minimum total stroke length, in view degrees, before it is matched as a shape. */
+    private static final double TAP_MAX_PATH_LENGTH = 5.0;
     /** Fewer samples than this is a tap, not a gesture; the start point counts as one. */
     private static final int MIN_SAMPLES = 4;
     private static final int MAX_SAMPLES = 4096;
@@ -68,6 +74,8 @@ public final class GestureCastHandler {
     private static double accumulatedYaw;
     private static ClientLevel startLevel;
     private static Player startPlayer;
+    /** Spell of the last successful gesture cast this session; target of a "tap" repeat. */
+    private static String lastGestureSpellId;
 
     @SubscribeEvent
     public static void onRenderFrame(RenderFrameEvent.Pre event) {
@@ -240,10 +248,6 @@ public final class GestureCastHandler {
             message(player, "pitch_limit");
             return;
         }
-        if (stroke.size() < MIN_SAMPLES || GestureProcessing.pathLength(stroke) < MIN_PATH_LENGTH) {
-            message(player, "too_short");
-            return;
-        }
 
         ItemStack book = Utils.getPlayerSpellbookStack(player);
         if (book == null || book.isEmpty() || !ISpellContainer.isSpellContainer(book)) {
@@ -263,18 +267,30 @@ public final class GestureCastHandler {
                 currentSpellIds.put(slot.index(), data.getSpell().getSpellId());
             }
         }
+        List<GestureTemplate> templates = ModDataComponents.get(book).templates();
+
+        // Too short to be a shape: interpret it as "repeat the relevant spell" (interrupt when
+        // casting, otherwise the last gesture spell). Never fall back to another spell while
+        // casting: a tap during a cast must only ever mean "stop this one".
+        boolean tap = stroke.size() < MIN_SAMPLES
+                || GestureProcessing.pathLength(stroke) < TAP_MAX_PATH_LENGTH;
+        if (tap) {
+            repeatCast(minecraft, player, currentSpellIds, templates, finalYaw, finalPitch);
+            return;
+        }
 
         GestureMatcher.Settings settings = new GestureMatcher.Settings(
                 Config.SCORE_THRESHOLD.get(),
                 Config.SCORE_MARGIN.get(),
                 Config.DIRECTION_GATE_DEGREES.get());
         GestureMatcher.Result result = GestureMatcher.match(
-                stroke, ModDataComponents.get(book).templates(), currentSpellIds, settings);
+                stroke, templates, currentSpellIds, settings);
 
         if (result instanceof GestureMatcher.Success success) {
             if (minecraft.getConnection() == null) {
                 return;
             }
+            lastGestureSpellId = currentSpellIds.get(success.slotIndex());
             PacketDistributor.sendToServer(new GestureCastPacket(success.slotIndex(), finalYaw, finalPitch));
             if (Config.DEBUG.get()) {
                 RunicGestures.LOGGER.info("[gestures] matched slot {} score={} second={} scores={}",
@@ -295,6 +311,36 @@ public final class GestureCastHandler {
 
     private static void cancel() {
         reset();
+    }
+
+    /**
+     * Sends a cast for the spell a tap refers to. While Iron's is casting, that is the spell being
+     * cast (the server turns it into an interrupt). Otherwise it is the last spell cast with a
+     * gesture (or a repeat that consumes the next recast segment, if one is active).
+     */
+    private static void repeatCast(Minecraft minecraft, Player player,
+                                   Map<Integer, String> currentSpellIds,
+                                   List<GestureTemplate> templates,
+                                   float yaw, float pitch) {
+        boolean casting = ClientMagicData.isCasting();
+        String spellId = casting ? ClientMagicData.getCastingSpellId() : lastGestureSpellId;
+
+        int slot = GestureLookup.findSlotForSpell(currentSpellIds, templates, spellId);
+        if (slot < 0) {
+            // While casting this is deliberately terminal: tapping a spell that has no gesture (or
+            // is not in the equipped book) must not switch to some other spell.
+            message(player, "too_short");
+            return;
+        }
+        if (minecraft.getConnection() == null) {
+            return;
+        }
+
+        PacketDistributor.sendToServer(new GestureCastPacket(slot, yaw, pitch));
+        if (Config.DEBUG.get()) {
+            RunicGestures.LOGGER.info("[gestures] tap repeat: slot={} spell={} casting={}",
+                    slot, spellId, casting);
+        }
     }
 
     private static void reset() {

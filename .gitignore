@@ -16,3 +16,6 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# local distribution kits
+/dist/
