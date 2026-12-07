@@ -7,15 +7,15 @@ public final class Config {
 
     public static final ModConfigSpec.DoubleValue SCORE_THRESHOLD = BUILDER
             .comment("Minimum $1 score for a gesture to be accepted.")
-            .defineInRange("scoreThreshold", 0.75, 0.0, 1.0);
+            .defineInRange("scoreThreshold", 0.1, 0.0, 1.0);
 
     public static final ModConfigSpec.DoubleValue SCORE_MARGIN = BUILDER
             .comment("Minimum score lead over the second-best matching slot.")
-            .defineInRange("scoreMargin", 0.08, 0.0, 1.0);
+            .defineInRange("scoreMargin", 0.00, 0.0, 1.0);
 
     public static final ModConfigSpec.DoubleValue DIRECTION_GATE_DEGREES = BUILDER
             .comment("Maximum allowed angle difference between the drawn gesture and the template.")
-            .defineInRange("directionGateDegrees", 30.0, 0.0, 180.0);
+            .defineInRange("directionGateDegrees", 45.0, 0.0, 180.0);
 
     public static final ModConfigSpec.DoubleValue TRAIL_RADIUS = BUILDER
             .comment("Distance in blocks in front of the player where gesture trail particles spawn.")
