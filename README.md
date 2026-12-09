@@ -35,7 +35,7 @@ The dev runtime includes Iron's Spells 'n Spellbooks plus its required dependenc
 - [x] `Point2` / `GestureTemplate` / `GestureData` with persistent + stream codecs and a version field
 - [x] `GestureProcessing`: 64-point resample, centroid, indicative angle, rotation/scale/translation normalization, $1 score, direction gate
 - [x] `GestureMatcher`: stale-template filtering, threshold, margin, typed success/failure result
-- [x] Client config: `scoreThreshold`, `scoreMargin`, `directionGateDegrees`, `trailRadius`, `trailParticleDensity`, `debug`
+- [x] Client config: `scoreThreshold`, `scoreMargin`, `directionGateDegrees`, `tapMaxPathLength`, `trailRadius`, `trailParticleDensity`, `debug`
 - [x] JUnit 5 tests: codec round-trips, translation/scale/rotation/reversal behavior, degenerate strokes, threshold/margin/stale matching
 
 Run the tests with:
@@ -76,7 +76,7 @@ Manual in-game verification (drawing table → equip book → hold `G` → cast)
 ## M6 checklist
 
 - [x] `gesture/GestureLookup.findSlotForSpell`: resolves a spell id to the lowest slot that still has a matching template, with unit tests
-- [x] `TAP_MAX_PATH_LENGTH = 5.0`: strokes shorter than that (or with fewer than 4 samples) are a tap, checked after `pitch_limit` and before shape recognition
+- [x] `tapMaxPathLength` (default 5.0°): strokes shorter than that (or with fewer than 4 samples) are a tap, checked after `pitch_limit` and before shape recognition
 - [x] Tap target: the spell currently being cast (`INTERRUPT`), otherwise the last spell cast with a gesture (`CAST`, consumes the next recast segment if active)
 - [x] Unresolvable tap shows `too_short`; while casting it never falls back to another spell
 - [x] `lastGestureSpellId` updated on every successful gesture match; no new packets, no server state, no config toggle

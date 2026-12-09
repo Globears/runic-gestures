@@ -17,6 +17,12 @@ public final class Config {
             .comment("Maximum allowed angle difference between the drawn gesture and the template.")
             .defineInRange("directionGateDegrees", 45.0, 0.0, 180.0);
 
+    public static final ModConfigSpec.DoubleValue TAP_MAX_PATH_LENGTH = BUILDER
+            .comment("Maximum stroke length in view degrees for a release to count as a \"tap\"",
+                    "instead of a shape. Shorter strokes repeat the spell being cast (or the last",
+                    "gesture spell). Raise it if short flicks are not recognized as gestures.")
+            .defineInRange("tapMaxPathLength", 5.0, 0.0, 360.0);
+
     public static final ModConfigSpec.DoubleValue TRAIL_RADIUS = BUILDER
             .comment("Distance in blocks in front of the player where gesture trail particles spawn.")
             .defineInRange("trailRadius", 2.5, 0.5, 8.0);

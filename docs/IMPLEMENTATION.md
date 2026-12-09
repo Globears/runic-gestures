@@ -225,7 +225,7 @@ GestureTemplate
 **判定**（`GestureCastHandler.finish()`，优先级从高到低）：
 
 1. 视角触界 → `pitch_limit`（最优先，不当 tap）
-2. `采样点数 < 4` 或 `路径长度 < TAP_MAX_PATH_LENGTH`（**5.0°，默认灵敏度约 33px**）→ tap
+2. `采样点数 < 4` 或 `路径长度 < tapMaxPathLength`（**5.0°，默认灵敏度约 33px**）→ tap
 3. 否则 → 正常形状识别
 
 **tap 的目标（只有两级）**：
@@ -391,7 +391,7 @@ com.example.runicgestures
 4. **客户端识别可伪造**：等价于 QuickCast，接受。
 5. **版本耦合**：依赖 Iron's 完整 jar；其内部行为可能升级变化，pin 版本。
 6. **默认键冲突**：`G` 可重绑定；绘制期间不屏蔽 Iron's 的 R/V，属于已知边缘情况。
-7. **tap 误触会真的施法**：极短笔画以前是安全的空操作，M6 起会中断/重复法术。阈值 `TAP_MAX_PATH_LENGTH = 5.0°`（默认灵敏度约 33px），太敏感就降到 3.0，太难触发就升到 6.0~8.0。
+7. **tap 误触会真的施法**：极短笔画以前是安全的空操作，M6 起会中断/重复法术。阈值 `tapMaxPathLength`（默认 5.0°，灵敏度约 33px），太敏感就降到 3.0，太难触发就升到 6.0~8.0。
 8. **tap 只认手势法术**：`lastGestureSpellId` 只记录手势施放成功的法术（不记录 V 键/快捷键/卷轴），且不跨会话保留；重连后第一次 tap 需要先画一次。
 9. **短读条的同法术重放**：松手时服务端按当前状态判定，5-20 tick 的 LONG 法术可能在绘制期间自然结束，于是“同法术”变成重放一次。这是 M5 决策 4 的已知限制；tap 路径几乎不受影响。
 10. **后续可选**：试画模式、屏幕辅助轨迹、附近玩家可见、配方/正式美术、屏蔽其他键的 mixin。
@@ -477,7 +477,7 @@ M5 手动验证清单：
 | 任务 | 产出 | 验收 |
 |---|---|---|
 | M6.1 解析逻辑 | `gesture/GestureLookup.findSlotForSpell`：按 spell id 找“法术匹配 + 模板存在”的最低槽位 + 单测 | `gradlew test` 通过；命中/无模板/过期/重复法术/空输入 5 个用例 |
-| M6.2 客户端 tap 分支 | `TAP_MAX_PATH_LENGTH = 5.0`；`finish()` 在 `pitch_limit` 之后、形状识别之前分流；`lastGestureSpellId` 在成功识别时更新 | 3~4° 点按算 tap；6~10° 走识别；pitch 触界仍提示 `pitch_limit` |
+| M6.2 客户端 tap 分支 | `tapMaxPathLength` 默认 5.0；`finish()` 在 `pitch_limit` 之后、形状识别之前分流；`lastGestureSpellId` 在成功识别时更新 | 3~4° 点按算 tap；6~10° 走识别；pitch 触界仍提示 `pitch_limit` |
 | M6.3 目标解析 | 正在施法 → 该法术；否则上次手势法术；解析不到 `too_short`（施法中不回退） | tap 可中断读条/引导、可续 recast 段、可重复上次手势法术 |
 | M6.4 验证 | 见下方清单 | 全部通过；`gradlew build` 通过 |
 

@@ -4,6 +4,7 @@ import com.example.runicgestures.Config;
 import com.example.runicgestures.RunicGestures;
 import com.example.runicgestures.gesture.GestureLookup;
 import com.example.runicgestures.gesture.GestureMatcher;
+import com.example.runicgestures.gesture.GestureProcessing;
 import com.example.runicgestures.gesture.GestureTemplate;
 import com.example.runicgestures.gesture.Point2;
 import com.example.runicgestures.network.GestureCastPacket;
@@ -46,7 +47,7 @@ import java.util.Map;
  * already casting is allowed: the old cast keeps running while the stroke is drawn, and the server
  * applies vanilla quick-cast semantics on release (see {@link com.example.runicgestures.gesture.CastSwitchPolicy}).
  *
- * <p>A stroke held for less than {@link #TAP_MAX_HOLD_MS} milliseconds ("tap") repeats the spell
+ * <p>A stroke shorter than {@link Config#TAP_MAX_PATH_LENGTH} degrees ("tap") repeats the spell
  * that is currently being cast (interrupting it) or the last spell cast with a gesture, instead of
  * being rejected. See {@link GestureLookup} and {@code finish(Minecraft)}.
  */
@@ -55,8 +56,6 @@ public final class GestureCastHandler {
     /** Minimum distance between two recorded samples, in view degrees (noise filter). */
     private static final double MIN_SAMPLE_DISTANCE = 0.25;
     private static final double MIN_SAMPLE_DISTANCE_SQR = MIN_SAMPLE_DISTANCE * MIN_SAMPLE_DISTANCE;
-    /** Hold time in milliseconds below which the release counts as a tap, not as a shape. */
-    private static final long TAP_MAX_HOLD_MS = 100L;
     /** Fewer samples than this is a tap, not a gesture; the start point counts as one. */
     private static final int MIN_SAMPLES = 4;
     private static final int MAX_SAMPLES = 4096;
@@ -69,8 +68,6 @@ public final class GestureCastHandler {
 
     private static final List<Point2> samples = new ArrayList<>();
     private static float startPitch;
-    /** Monotonic timestamp of the key press, used to measure how long the key was held. */
-    private static long strokeStartNanos;
     private static float lastYaw;
     private static double accumulatedYaw;
     private static ClientLevel startLevel;
@@ -137,7 +134,6 @@ public final class GestureCastHandler {
 
         drawing = true;
         pitchInvalidated = false;
-        strokeStartNanos = System.nanoTime();
         startPitch = player.getXRot();
         lastYaw = player.getYRot();
         accumulatedYaw = 0.0;
@@ -237,7 +233,6 @@ public final class GestureCastHandler {
     private static void finish(Minecraft minecraft) {
         List<Point2> stroke = List.copyOf(samples);
         boolean invalidPitch = pitchInvalidated;
-        long heldMillis = (System.nanoTime() - strokeStartNanos) / 1_000_000L;
         Player player = minecraft.player;
         float finalYaw = player == null ? 0.0f : player.getYRot();
         float finalPitch = player == null ? 0.0f : player.getXRot();
@@ -272,12 +267,11 @@ public final class GestureCastHandler {
         }
         List<GestureTemplate> templates = ModDataComponents.get(book).templates();
 
-        // Held for less than TAP_MAX_HOLD_MS: interpret it as "repeat the relevant spell"
-        // (interrupt when casting, otherwise the last gesture spell). Never fall back to another
-        // spell while casting: a tap during a cast must only ever mean "stop this one".
-        // MIN_SAMPLES still guards the degenerate case of holding still for a long time, which
-        // yields a single point and therefore cannot be matched as a shape either.
-        boolean tap = heldMillis < TAP_MAX_HOLD_MS || stroke.size() < MIN_SAMPLES;
+        // Too short to be a shape: interpret it as "repeat the relevant spell" (interrupt when
+        // casting, otherwise the last gesture spell). Never fall back to another spell while
+        // casting: a tap during a cast must only ever mean "stop this one".
+        boolean tap = stroke.size() < MIN_SAMPLES
+                || GestureProcessing.pathLength(stroke) < Config.TAP_MAX_PATH_LENGTH.get();
         if (tap) {
             repeatCast(minecraft, player, currentSpellIds, templates, finalYaw, finalPitch);
             return;
