@@ -1,4 +1,4 @@
-# 手势施法（Runic Gestures）
+# 符文手势（Runic Gestures）
 
 [English](README.md) | **简体中文**
 
