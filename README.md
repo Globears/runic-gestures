@@ -1,5 +1,7 @@
 # Runic Gestures
 
+**English** | [简体中文](README.zh-CN.md)
+
 An addon for **[Iron's Spells 'n Spellbooks](https://www.curseforge.com/minecraft/mc-mods/irons-spells-n-spellbooks)** that lets you cast spells by **drawing glyphs in the air with your view**.
 
 Instead of scrolling a spell wheel, hold the gesture key and trace a stroke by turning your head — a check mark, a circle, a zigzag — and the slot whose glyph matches is cast on release.
@@ -16,7 +18,6 @@ Instead of scrolling a spell wheel, hold the gesture key and trace a stroke by t
 - **Particle trail** — the stroke is visualized with enchanted particles in front of your eyes while you draw. Client-side only: other players don't see it.
 - **Tap shortcut** — a release with a stroke shorter than a few degrees (a "tap") casts the spell being cast (interrupting it) or the last spell you cast with a gesture, instead of being rejected.
 - **Plays nice with Iron's** — drawing while a cast is already running is allowed: the same glyph interrupts it, another glyph switches to it. Failed casts cost no mana and start no cooldown.
-- **No mixins** — pure API addon, everything goes through Iron's normal `attemptInitiateCast` path.
 
 ## Installation
 
@@ -65,12 +66,6 @@ Notes:
 
 JDK 21 is required. `gradle.properties` pins `org.gradle.java.home` to a local JDK path — change it to your own JDK 21 install. The dev runtime downloads Iron's Spells 'n Spellbooks and its dependencies from the redspace, Curios, GeckoLib and PlayerAnimator Maven repositories, so an internet connection is needed on first launch.
 
-## Status
-
-Feature-complete for the core loop (drawing table → glyph → gesture cast → tap shortcut). Not done yet: crafting recipe, in-game documentation, and artwork (block models/textures are placeholders).
-
-See [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) for the design and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for the milestone checklists.
-
 ## Credits
 
 - **$1 Unistroke Recognizer** — the recognition approach follows Wobbrock, J.O., Wilson, A.D. and
@@ -89,20 +84,3 @@ See [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) for the design and [`docs
 [MIT](LICENSE) © 2026 Globear
 
 Code and assets are free to use, modify and redistribute, including in modpacks — no permission needed. Attribution is appreciated but not required beyond keeping the copyright notice. Pull requests are welcome.
-
-## 中文简介
-
-**符文手势**（Runic Gestures）是 **Iron's Spells 'n Spellbooks（铁魔法）** 的附属模组：不用滚轮选法术，而是**按住手势键、转动视角在空中画出符文笔画**，松手即施放与笔画匹配的那个法术。
-
-- 新增方块 **符文绘制台**：放入法术书后，为每个法术槽位用鼠标画一个手势模板（目前仅创造模式可获取，暂无合成配方）。
-- 手势存在法术书物品上，随书走；槽位法术变化后旧手势自动过期。
-- 绘制时眼睛前方有附魔粒子轨迹（仅自己可见）。
-- **轻点**（笔画极短）不是施法失败，而是重复当前正在施放的法术（=中断）或上一次用手势施放的法术。
-- 施法中也能画：同一手势是中断，另一手势是切换；施法失败不扣蓝、不进冷却。
-- 全模组不使用 mixin，只调用铁魔法的公开 API。
-
-安装：Minecraft 1.21.1 + NeoForge + 铁魔法 `1.21.1-3.16.4` 以上，把 jar 丢进 `mods/` 即可（客户端与服务端都要装）。
-
-开源协议：[MIT](LICENSE)，可自由修改、再分发、用于整合包；欢迎 PR。
-
-致谢：手势识别算法参考 **$1 Unistroke Recognizer**（Wobbrock, Wilson & Li, UIST 2007），本模组为其论文算法的独立 Java 实现（归一化步骤有改动），未包含原作者参考实现代码；铁魔法及其 UI/法术内容版权归其作者所有。详见 [Credits](#credits)。
