@@ -1,93 +1,89 @@
 # Runic Gestures
 
-An addon for **Iron's Spells 'n Spellbooks** (Minecraft 1.21.1 / NeoForge) that adds gesture-based spellcasting.
+An addon for **[Iron's Spells 'n Spellbooks](https://www.curseforge.com/minecraft/mc-mods/irons-spells-n-spellbooks)** that lets you cast spells by **drawing glyphs in the air with your view**.
 
-Current state: **M6 complete** (gesture casting works end to end, interacts with a cast that is already in progress, and supports a "tap" shortcut). The addon loads, registers the Rune Drawing Table block/menu/screen, a creative tab, the gesture keybind, the persistent/networked `runic_gestures:gestures` data component, and the gesture-cast packet. The $1 stroke processing, multi-slot matcher, cast-switch policy and tap lookup are covered by unit tests. Holding the gesture key samples the view rotation per render frame, displays a client-only particle trail, matches the stroke against the equipped spellbook's templates on release, and asks the server to cast the matching slot through Iron's normal `attemptInitiateCast` path. A stroke shorter than 5° is treated as a tap and repeats the spell being cast (interrupting it) or the last gesture spell.
+Instead of scrolling a spell wheel, hold the gesture key and trace a stroke by turning your head — a check mark, a circle, a zigzag — and the slot whose glyph matches is cast on release.
 
-## Requirements
+- **Minecraft** 1.21.1
+- **Loader** NeoForge 21.1.200+
+- **Requires** Iron's Spells 'n Spellbooks `1.21.1-3.16.4` or newer (Curios comes with it)
 
-- JDK 21 (this project pins Gradle to `D:/SoftWare/_Java_/jdk-21` in `gradle.properties`)
-- Network access to the NeoForge, Curios, GeckoLib, PlayerAnimator, and redspace Maven repositories
-- Iron's Spells 'n Spellbooks `1.21.1-3.16.4`
+## Features
 
-## Run
+- **Gesture casting** — hold `G` (rebindable), draw a stroke with your view, release to cast. Recognition runs on the client with a $1 (Dollar One) single-stroke recognizer; the server validates the slot, the spell and the gesture template before casting.
+- **Rune Drawing Table** — a new block with a spellbook slot. Pick a spell slot, draw its glyph with the mouse, save. One glyph per slot, redraw to overwrite.
+- **Per-spellbook glyphs** — glyphs are stored on the spellbook item itself as a data component, so they travel with the book. If a slot's spell changes, its glyph is marked stale and ignored until you redraw it.
+- **Particle trail** — the stroke is visualized with enchanted particles in front of your eyes while you draw. Client-side only: other players don't see it.
+- **Tap shortcut** — a release with a stroke shorter than a few degrees (a "tap") casts the spell being cast (interrupting it) or the last spell you cast with a gesture, instead of being rejected.
+- **Plays nice with Iron's** — drawing while a cast is already running is allowed: the same glyph interrupts it, another glyph switches to it. Failed casts cost no mana and start no cooldown.
+- **No mixins** — pure API addon, everything goes through Iron's normal `attemptInitiateCast` path.
+
+## Installation
+
+1. Install Minecraft 1.21.1 with NeoForge 21.1.200 or newer.
+2. Install **Iron's Spells 'n Spellbooks** `1.21.1-3.16.4` or newer (plus anything it requires).
+3. Drop the `runic_gestures-<version>.jar` into your `mods/` folder.
+4. Launch the game.
+
+Client-side only input handling, but the mod must be installed on **both** client and server (the cast is requested by the client and validated by the server).
+
+## How to use
+
+1. Get a **Rune Drawing Table** from the *Runic Gestures* creative tab (no crafting recipe yet).
+2. Place it, right-click, and put your spellbook in the slot.
+3. Select a spell slot, then draw its glyph on the canvas with your mouse. Press **Save**.
+4. Take the spellbook out, equip it in your Curios spellbook slot.
+5. Hold the gesture key (default `G`) and trace the same glyph with your view — the closer the shape, the better the match. Release to cast.
+
+Notes:
+
+- Up on the canvas = look up, right = turn right. Looking (almost) straight up or down while drawing discards the stroke.
+- Opening a screen or the Iron's spell wheel cancels the stroke without casting.
+- Attack and use are suppressed while you are drawing, so a gesture flick never punches or right-clicks.
+
+## Configuration
+
+`config/runic_gestures-client.toml` (client config, edits apply immediately):
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `scoreThreshold` | `0.1` | Minimum $1 score for a gesture to be accepted. |
+| `scoreMargin` | `0.00` | Minimum lead over the second-best slot. |
+| `directionGateDegrees` | `45.0` | Maximum angle difference between the drawn glyph and the template. |
+| `tapMaxPathLength` | `5.0` | Strokes shorter than this (in view degrees) count as a tap instead of a shape. Raise it if short flicks are not recognized. |
+| `trailRadius` | `2.5` | Distance in blocks in front of the eyes where trail particles spawn. |
+| `trailParticleDensity` | `1` | Particles per accepted trail sample. |
+| `debug` | `false` | Log gesture scores and matching details. |
+
+## Building from source
 
 ```bash
-./gradlew runClient
+./gradlew build     # jar in build/libs/
+./gradlew runClient # dev client with Iron's Spells 'n Spellbooks loaded
+./gradlew test      # unit tests for the recognizer, matcher, cast policy and glyph lookup
 ```
 
-The dev runtime includes Iron's Spells 'n Spellbooks plus its required dependencies, so the addon is loaded alongside them.
+JDK 21 is required. `gradle.properties` pins `org.gradle.java.home` to a local JDK path — change it to your own JDK 21 install. The dev runtime downloads Iron's Spells 'n Spellbooks and its dependencies from the redspace, Curios, GeckoLib and PlayerAnimator Maven repositories, so an internet connection is needed on first launch.
 
-## M0 checklist
+## Status
 
-- [x] Standalone Gradle project, NeoForge 21.1.231
-- [x] Iron's full jar + Curios + GeckoLib + PlayerAnimator + Irons Lib dependencies
-- [x] Mod metadata, pack metadata, en_us/zh_cn language files
-- [x] Rune Drawing Table block + BlockEntity + Menu + placeholder Screen
-- [x] Creative tab entry
-- [x] Gesture keybind (default `G`)
-- [x] `runic_gestures:gestures` data component scaffold (`GestureData` / `GestureTemplate` / `Point2`)
-- [x] Placeholder `GestureCastPacket` registration
-- [x] Blockstate, models, loot table, mineable tag
+Feature-complete for the core loop (drawing table → glyph → gesture cast → tap shortcut). Not done yet: crafting recipe, in-game documentation, and artwork (block models/textures are placeholders).
 
-## M1 checklist
+See [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) for the design and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for the milestone checklists.
 
-- [x] `Point2` / `GestureTemplate` / `GestureData` with persistent + stream codecs and a version field
-- [x] `GestureProcessing`: 64-point resample, centroid, indicative angle, rotation/scale/translation normalization, $1 score, direction gate
-- [x] `GestureMatcher`: stale-template filtering, threshold, margin, typed success/failure result
-- [x] Client config: `scoreThreshold`, `scoreMargin`, `directionGateDegrees`, `tapMaxPathLength`, `trailRadius`, `trailParticleDensity`, `debug`
-- [x] JUnit 5 tests: codec round-trips, translation/scale/rotation/reversal behavior, degenerate strokes, threshold/margin/stale matching
+## License
 
-Run the tests with:
+All Rights Reserved.
 
-```bash
-./gradlew test
-```
+## 中文简介
 
-## M2 checklist
+**符文手势**（Runic Gestures）是 **Iron's Spells 'n Spellbooks（铁魔法）** 的附属模组：不用滚轮选法术，而是**按住手势键、转动视角在空中画出符文笔画**，松手即施放与笔画匹配的那个法术。
 
-- [x] Rune Drawing Table block + BlockEntity with a single spellbook `ItemStackHandler`, NBT persistence, drops contents on break
-- [x] `RuneTableMenu`: slot accepts only `curios:spellbook` tagged spell containers; `stillValid`; shift-click support
-- [x] Screen: dark panel, grid, spellbook slot, spell-slot icons, selected/stale states
-- [x] Mouse one-stroke canvas with clamping, start arrow, end dot, Save/Clear
-- [x] `SaveGesturePacket`: menu/item/slot/spell validation, empty draft = delete
-- [x] Stale templates (slot spell changed) shown with a warning and excluded from recognition
+- 新增方块 **符文绘制台**：放入法术书后，为每个法术槽位用鼠标画一个手势模板（目前仅创造模式可获取，暂无合成配方）。
+- 手势存在法术书物品上，随书走；槽位法术变化后旧手势自动过期。
+- 绘制时眼睛前方有附魔粒子轨迹（仅自己可见）。
+- **轻点**（笔画极短）不是施法失败，而是重复当前正在施放的法术（=中断）或上一次用手势施放的法术。
+- 施法中也能画：同一手势是中断，另一手势是切换；施法失败不扣蓝、不进冷却。
+- 全模组不使用 mixin，只调用铁魔法的公开 API。
 
-## M3 checklist
-
-- [x] Input state machine: hold/release on the gesture key, pre-checks (screen/death/spectator/spellbook/templates), cancel on screen or spell wheel, suppress attack/use while drawing
-- [x] Per-render-frame yaw/pitch sampling: `yaw` accumulated with wrap, pitch limit discard, minimum length/points, noise filtering
-- [x] Client-only particle trail at `eye + look * trailRadius`, angle-throttled
-- [x] Recognition on release with threshold/margin/direction gate; action-bar feedback; `GestureCastPacket` on success
-- [x] Server-side validation (equipped spellbook, slot spell, template spell id), view alignment, and `attemptInitiateCast(..., CastSource.SPELLBOOK, true, "spellbook")`
-- [x] Mana/cooldown/unlearned/target errors handled by Iron's; failed casts cost no mana and start no cooldown; current SpellSelection is untouched
-
-Manual in-game verification (drawing table → equip book → hold `G` → cast) still requires a human tester; see `docs/IMPLEMENTATION.md` section 10.2.
-
-## M5 checklist
-
-- [x] `gesture/CastSwitchPolicy`: pure `CAST` / `INTERRUPT` / `SWITCH` decision with unit tests
-- [x] Drawing starts and continues while Iron's is casting (no `isCasting()` gate in `GestureCastHandler`)
-- [x] On release the server mirrors vanilla quick cast: pre-check `canBeCastedBy` before abandoning an ongoing cast, `cancelCast(castType != LONG)` on switch, `attemptInitiateCast` for the same-spell interrupt (cooldown only for CONTINUOUS)
-- [x] View alignment happens after the cancel and before the new cast; no new payload fields, no config toggle
-- [x] Recast spells keep working per-draw (segment per stroke); interrupting a LONG cast does not consume a recast segment
-- [x] Docs (§5.5, §6.1, §11) and this README updated
-
-## M6 checklist
-
-- [x] `gesture/GestureLookup.findSlotForSpell`: resolves a spell id to the lowest slot that still has a matching template, with unit tests
-- [x] `tapMaxPathLength` (default 5.0°): strokes shorter than that (or with fewer than 4 samples) are a tap, checked after `pitch_limit` and before shape recognition
-- [x] Tap target: the spell currently being cast (`INTERRUPT`), otherwise the last spell cast with a gesture (`CAST`, consumes the next recast segment if active)
-- [x] Unresolvable tap shows `too_short`; while casting it never falls back to another spell
-- [x] `lastGestureSpellId` updated on every successful gesture match; no new packets, no server state, no config toggle
-- [x] Docs (§5.4, §5.6, §11, M6) and this README updated
-
-## Notes
-
-- The design and task breakdown are in `docs/IMPLEMENTATION.md`, so a fresh conversation can start with: "Read `docs/IMPLEMENTATION.md` and continue from M6."
-- `neo_version` is `21.1.231` to use the locally cached NeoForge userdev. Iron's `1.21.1-3.16.4` is built against 21.1.200 and runs on 21.1.231.
-- Drawing is allowed while a spell is being cast. The ongoing cast keeps running during the stroke; on release the server applies vanilla quick-cast semantics (`gesture/CastSwitchPolicy`): the same spell's glyph interrupts it (never re-casts), another spell's glyph cancels it and starts the new one. A channeled cast pays its cooldown when interrupted, a long cast does not.
-- A tap (stroke under 5°) is a shortcut: while casting it interrupts that cast, otherwise it recasts the last spell cast with a gesture (continuing a recast chain for free when one is active). It resolves through the equipped spellbook by spell id, so swapping books cannot select the wrong spell.
-- Known limitation: because the decision uses the server's state when the packet arrives, a short LONG cast (5-20 ticks) may finish during the 1-1.5s stroke, in which case the same glyph re-casts instead of interrupting. A tap is short enough that this rarely happens.
-- No mixins are used in M0–M6.
-- Gesture points are stored as the resampled stroke in canvas coordinates (x right, y up). Rotation/scale normalization happens at match time, so normalization tuning does not require re-drawing templates.
+安装：Minecraft 1.21.1 + NeoForge + 铁魔法 `1.21.1-3.16.4` 以上，把 jar 丢进 `mods/` 即可（客户端与服务端都要装）。
