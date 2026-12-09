@@ -30,11 +30,10 @@ Client-side only input handling, but the mod must be installed on **both** clien
 
 ## How to use
 
-1. Get a **Rune Drawing Table** from the *Runic Gestures* creative tab (no crafting recipe yet).
-2. Place it, right-click, and put your spellbook in the slot.
-3. Select a spell slot, then draw its glyph on the canvas with your mouse. Press **Save**.
-4. Take the spellbook out, equip it in your Curios spellbook slot.
-5. Hold the gesture key (default `G`) and trace the same glyph with your view — the closer the shape, the better the match. Release to cast.
+1. **Craft a Rune Drawing Table**, place it, right-click, and put your spellbook in the slot.
+2. Select a spell slot, then draw its glyph on the canvas with your mouse. Press **Save**.
+3. Take the spellbook out, equip it in your Curios spellbook slot.
+4. Hold the gesture key (default `G`) and trace the same glyph with your view — the closer the shape, the better the match. Release to cast.
 
 Notes:
 
