@@ -34,7 +34,7 @@
 | 绘制台测试模式 | 不做 |
 | 配方 | 第一版不做（创造模式标签可获取），后续补 |
 | 工程 | 独立 Gradle 项目，与当前仓库平级 |
-| 命名 | mod id `runic_gestures`；显示名 “Runic Gestures”；包根 `com.example.runicgestures` |
+| 命名 | mod id `runic_gestures`；显示名 “Runic Gestures”；包根 `io.github.globears.runicgestures` |
 | 默认手势键 | 建议 `G`，可重绑定 |
 
 ---
@@ -345,7 +345,7 @@ GestureTemplate
 ### 包结构建议
 
 ```
-com.example.runicgestures
+io.github.globears.runicgestures
   RunicGestures.java
   Config.java
   registry/ (Block, Item, BlockEntity, Menu, DataComponent, Keybind, Payload)
