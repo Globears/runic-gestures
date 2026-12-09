@@ -71,9 +71,24 @@ Feature-complete for the core loop (drawing table → glyph → gesture cast →
 
 See [`docs/IMPLEMENTATION.md`](docs/IMPLEMENTATION.md) for the design and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for the milestone checklists.
 
+## Credits
+
+- **$1 Unistroke Recognizer** — the recognition approach follows Wobbrock, J.O., Wilson, A.D. and
+  Li, Y. (2007). *Gestures without libraries, toolkits or training: A $1 recognizer for user
+  interface prototypes.* Proceedings of UIST '07, ACM Press, pp. 159–168.
+  <https://dl.acm.org/doi/10.1145/1294211.1294238>
+  This mod is an independent Java implementation of the algorithm described in that paper (with a
+  modified normalization step: uniform scaling by the longest side instead of stretching to a
+  square); no code from the authors' reference implementation is included.
+- **[Iron's Spells 'n Spellbooks](https://www.curseforge.com/minecraft/mc-mods/irons-spells-n-spellbooks)** (Iron431 / redspace) — this mod is an addon for it and casts through its public API;
+  all spells, assets and gameplay belong to its authors.
+- **NeoForge, Curios, GeckoLib, PlayerAnimator** — runtime dependencies of the above.
+
 ## License
 
-All Rights Reserved.
+[MIT](LICENSE) © 2026 Globear
+
+Code and assets are free to use, modify and redistribute, including in modpacks — no permission needed. Attribution is appreciated but not required beyond keeping the copyright notice. Pull requests are welcome.
 
 ## 中文简介
 
@@ -87,3 +102,7 @@ All Rights Reserved.
 - 全模组不使用 mixin，只调用铁魔法的公开 API。
 
 安装：Minecraft 1.21.1 + NeoForge + 铁魔法 `1.21.1-3.16.4` 以上，把 jar 丢进 `mods/` 即可（客户端与服务端都要装）。
+
+开源协议：[MIT](LICENSE)，可自由修改、再分发、用于整合包；欢迎 PR。
+
+致谢：手势识别算法参考 **$1 Unistroke Recognizer**（Wobbrock, Wilson & Li, UIST 2007），本模组为其论文算法的独立 Java 实现（归一化步骤有改动），未包含原作者参考实现代码；铁魔法及其 UI/法术内容版权归其作者所有。详见 [Credits](#credits)。
